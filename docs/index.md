@@ -1,7 +1,9 @@
 ## Important note for Graylog OSS
 
-Graylog OSS does not include built‑in "stream backups" or a one‑click "LDAP user sync". This provider documents and enables recommended approaches to implement these needs:
+Graylog OSS does not include built‑in "stream backups" or a one‑click "LDAP user sync". Its free UI also does not expose custom-role creation even though the REST API supports it. This provider documents and enables these capabilities:
 
+- Graylog Custom Roles: use [graylog_role](resources/graylog_role) to create and manage API-backed roles. Its documentation includes the live-tested permission matrix; [graylog_permissions](data-sources/graylog_permissions) discovers the exact permissions exposed by the connected version and plugins.
+- Graylog Sharing/Grants: use [graylog_grant](resources/graylog_grant) to give a user, team, or Everyone access to a specific stream, dashboard, saved search, event definition, notification, or output. Roles authorize actions; grants select the objects those actions can reach.
 - Graylog Stream Backups (Graylog backups): use OpenSearch snapshot repositories to back up the indices that store your Streams’ data. See: [graylog_opensearch_snapshot_repository](resources/graylog_opensearch_snapshot_repository) with FS/S3 examples.
 - Graylog LDAP Integration — sync LDAP groups to Graylog: use [graylog_ldap_group_members](data-sources/graylog_ldap_group_members) to read LDAP group members, then create/update users and assign roles with Terraform. Grant per‑stream access using role‑based permissions.
 
@@ -58,8 +60,8 @@ If multiple resources share the same title, import by ID to disambiguate.
   - Resources: [graylog_alert](resources/graylog_alert), [graylog_event_notification](resources/graylog_event_notification)
   - Data sources: [graylog_event_notification](data-sources/graylog_event_notification), [graylog_event_notifications](data-sources/graylog_event_notifications)
 - Users & Security
-  - Resources: [graylog_user](resources/graylog_user), [graylog_role](resources/graylog_role), [graylog_auth_backend](resources/graylog_auth_backend), [graylog_auth_backend_activation](resources/graylog_auth_backend_activation), [graylog_ldap_setting](resources/graylog_ldap_setting)
-  - Data sources: [graylog_user](data-sources/graylog_user), [graylog_users](data-sources/graylog_users), [graylog_role](data-sources/graylog_role), [graylog_ldap_group_members](data-sources/graylog_ldap_group_members)
+  - Resources: [graylog_user](resources/graylog_user), [graylog_role](resources/graylog_role), [graylog_grant](resources/graylog_grant), [graylog_auth_backend](resources/graylog_auth_backend), [graylog_auth_backend_activation](resources/graylog_auth_backend_activation), [graylog_ldap_setting](resources/graylog_ldap_setting)
+  - Data sources: [graylog_user](data-sources/graylog_user), [graylog_users](data-sources/graylog_users), [graylog_role](data-sources/graylog_role), [graylog_permissions](data-sources/graylog_permissions), [graylog_ldap_group_members](data-sources/graylog_ldap_group_members)
 - Cluster Configuration
   - Resources: [graylog_cluster_config](resources/graylog_cluster_config)
 - OpenSearch & Backups
@@ -136,6 +138,7 @@ The following matrix summarizes typical availability across common OSS images. A
 | Feature / Resource(s) | Graylog 5.x | Graylog 6.x | Graylog 7.x |
 |---|---|---|---|
 | Streams, Index Sets (`graylog_stream`, `graylog_index_set`, permissions for streams) | Yes | Yes | Yes |
+| Sharing/Grants (`graylog_grant`, users and Everyone) | Yes | Yes | Yes |
 | Hot-only Data Tiering (`graylog_index_set.data_tiering`) | No | Yes | Yes |
 | Field Type Profiles (`graylog_index_set_field_type_profile`) | No | API-dependent | Yes, when the mapping profiles API is exposed |
 | Event Notifications (`graylog_event_notification`, data sources) | Varies (often missing) | Usually available | Available |
