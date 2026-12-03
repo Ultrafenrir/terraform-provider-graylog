@@ -9,6 +9,8 @@ description: |-
 
 Manages access permissions for a Graylog Stream via role assignment. This resource adds or removes stream-specific permissions from a role without affecting other permissions the role may have.
 
+> **Legacy authorization layer:** this resource writes `streams:<action>:<id>` strings into a role. Modern Graylog also uses Sharing/Grants for access to a specific stream. The role permits actions; a [`graylog_grant`](graylog_grant) makes the stream visible to a user, team, or Everyone. Use both when the user needs custom global actions and object access, or prefer `graylog_grant` for current object-sharing workflows.
+
 Use this resource to implement role-based access control (RBAC) for streams, allowing you to grant different teams or users specific access levels to individual streams.
 
 ## Example Usage
@@ -141,6 +143,7 @@ After import, run `terraform plan` to detect any drift between the imported stat
 - This resource manages **only** the permissions for the specified `stream_id` on the specified role. Other permissions on the role remain unchanged.
 - Permissions are stored in Graylog as: `streams:<action>:<stream_id>` (e.g., `streams:read:507f1f77bcf86cd799439011`).
 - Deleting this resource removes the stream permissions from the role but does not delete the role or stream itself.
+- This resource does not create a modern Sharing/Grants entry. Use `graylog_grant` for that layer.
 - If the role or stream is deleted outside Terraform, the next `terraform apply` will fail with a 404 error. Use `terraform refresh` to detect such changes.
 
 ## Permissions Matrix Example

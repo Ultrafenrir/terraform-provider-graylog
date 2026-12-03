@@ -176,6 +176,7 @@ func (p *graylogProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewStreamOutputBindingResource,
 		NewStreamPermissionResource,
 		NewDashboardPermissionResource,
+		NewGrantResource,
 		NewRoleResource,
 		NewUserResource,
 		NewOpenSearchSnapshotRepositoryResource,
@@ -206,6 +207,7 @@ func (p *graylogProvider) DataSources(_ context.Context) []func() datasource.Dat
 		NewUsersListDataSource,
 		NewLDAPGroupMembersDataSource,
 		NewRoleDataSource,
+		NewPermissionsDataSource,
 	}
 }
 

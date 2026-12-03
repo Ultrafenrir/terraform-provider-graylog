@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -1420,8 +1421,38 @@ type Role struct {
 	ReadOnly    bool     `json:"read_only,omitempty"`
 }
 
+// PermissionNamespace describes the actions that the running Graylog instance
+// publishes for one permission namespace. Plugins can contribute additional
+// namespaces and actions, so the live API is the source of truth.
+type PermissionNamespace struct {
+	Name    string
+	Actions []string
+}
+
+// ListPermissions returns the permission catalog published by the running
+// Graylog instance. Role permission strings use namespace:action for global
+// permissions and namespace:action:entity-id for entity-scoped permissions.
+func (c *Client) ListPermissions() ([]PermissionNamespace, error) {
+	resp, err := c.doRequest("GET", "/api/system/permissions", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Permissions map[string][]string `json:"permissions"`
+	}
+	if err := json.Unmarshal(resp, &out); err != nil {
+		return nil, fmt.Errorf("failed to decode permissions: %w", err)
+	}
+	result := make([]PermissionNamespace, 0, len(out.Permissions))
+	for name, actions := range out.Permissions {
+		sort.Strings(actions)
+		result = append(result, PermissionNamespace{Name: name, Actions: actions})
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
+	return result, nil
+}
+
 func (c *Client) CreateRole(r *Role) (*Role, error) {
-	// Унифицированный путь для всех версий
 	path := "/api/roles"
 	if r.Permissions == nil {
 		r.Permissions = []string{}
@@ -1439,7 +1470,6 @@ func (c *Client) CreateRole(r *Role) (*Role, error) {
 }
 
 func (c *Client) GetRole(name string) (*Role, error) {
-	// Унифицированный путь для всех версий
 	path := fmt.Sprintf("/api/roles/%s", name)
 	resp, err := c.doRequest("GET", path, nil)
 	if err != nil {
@@ -1451,16 +1481,13 @@ func (c *Client) GetRole(name string) (*Role, error) {
 }
 
 func (c *Client) UpdateRole(name string, r *Role) (*Role, error) {
-	// Унифицированный путь для всех версий
 	path := fmt.Sprintf("/api/roles/%s", name)
 	if r.Permissions == nil {
 		r.Permissions = []string{}
 	}
-	// В разных основных версиях Graylog поведение PUT /roles/{name} отличается:
-	// - В 7.x поле name в теле должно отсутствовать (immutable)
-	// - В 6.x сервер может требовать присутствие поля name в теле
-	// Поэтому сначала отправляем «минимальный» payload без name. В случае 400,
-	// явно связанного с отсутствием поля name, повторим запрос с включённым name.
+	// Graylog versions and images disagree about whether the immutable name is
+	// required in the update body. Try the minimal payload first, then retry with
+	// the path name only when the server explicitly reports a name error.
 
 	type updatePayload struct {
 		Name        string `json:"name,omitempty"`
@@ -1478,10 +1505,9 @@ func (c *Client) UpdateRole(name string, r *Role) (*Role, error) {
 
 	resp, err := c.doRequest("PUT", path, &minimal)
 	if err != nil {
-		// Если это структурированная ошибка Graylog и она указывает на проблему
-		// c полем name (часто встречается на GL 6.x), попробуем повторить с name.
+		// Retry only a structured validation error that mentions name. Other 400s
+		// must be returned unchanged instead of being hidden by a second request.
 		if ge, ok := err.(*GraylogError); ok && ge.Status == 400 {
-			// Проверим текст ошибки и «сырой» ответ на упоминание name
 			raw := strings.ToLower(strings.TrimSpace(ge.Raw))
 			msg := strings.ToLower(strings.TrimSpace(ge.Message))
 			combined := raw + " " + msg
@@ -1514,7 +1540,6 @@ func (c *Client) UpdateRole(name string, r *Role) (*Role, error) {
 }
 
 func (c *Client) DeleteRole(name string) error {
-	// Унифицированный путь для всех версий
 	path := fmt.Sprintf("/api/roles/%s", name)
 	_, err := c.doRequest("DELETE", path, nil)
 	return err

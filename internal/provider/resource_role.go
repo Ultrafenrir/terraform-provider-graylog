@@ -2,16 +2,21 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"regexp"
 
 	"github.com/Ultrafenrir/terraform-provider-graylog/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -35,7 +40,7 @@ func (r *roleResource) Metadata(_ context.Context, _ resource.MetadataRequest, r
 
 func (r *roleResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a Graylog Role.",
+		Description: "Creates and manages a custom Graylog role through the REST API. This is especially useful on Graylog OSS installations whose UI does not expose custom-role creation.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -51,7 +56,19 @@ func (r *roleResource) Schema(ctx context.Context, _ resource.SchemaRequest, res
 			},
 			"name":        schema.StringAttribute{Required: true, Description: "Role name (immutable)"},
 			"description": schema.StringAttribute{Optional: true, Description: "Description"},
-			"permissions": schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "List of permissions"},
+			"permissions": schema.ListAttribute{
+				Optional:    true,
+				ElementType: types.StringType,
+				Description: "Permissions in namespace:action or namespace:action:entity-id form. Graylog stores them as a set, so order is insignificant. The live instance's catalog is available through the graylog_permissions data source; plugin-provided permissions are supported.",
+				Validators: []validator.List{
+					listvalidator.NoNullValues(),
+					listvalidator.UniqueValues(),
+					listvalidator.ValueStringsAre(stringvalidator.RegexMatches(
+						regexp.MustCompile(`^[^:\s]+:[^:\s]+(?::[^:\s]+)?$`),
+						"must use namespace:action or namespace:action:entity-id format",
+					)),
+				},
+			},
 			"read_only": schema.BoolAttribute{
 				Computed:      true,
 				Description:   "Read-only system role",
@@ -131,6 +148,10 @@ func (r *roleResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	}
 	ro, err := r.client.WithContext(ctx).GetRole(name)
 	if err != nil {
+		if errors.Is(err, client.ErrNotFound) {
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("Error reading role", err.Error())
 		return
 	}
@@ -222,7 +243,7 @@ func (r *roleResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.WithContext(ctx).DeleteRole(data.Name.ValueString()); err != nil {
+	if err := r.client.WithContext(ctx).DeleteRole(data.Name.ValueString()); err != nil && !errors.Is(err, client.ErrNotFound) {
 		resp.Diagnostics.AddError("Error deleting role", err.Error())
 		return
 	}

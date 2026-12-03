@@ -13,6 +13,9 @@
 
 ✅ **LDAP User Sync** — Automate user provisioning from LDAP/AD groups
 ✅ **Stream Backups** — Configure OpenSearch snapshot repositories for data backup
+✅ **Custom Roles in Graylog OSS** — Create API-backed roles even though the free UI has no creation button
+✅ **Live Permission Discovery** — Inspect every permission exposed by the installed Graylog version and plugins
+✅ **Modern Sharing/Grants** — Share individual streams, dashboards, searches, and event entities with users or Everyone
 ✅ **Role-Based Permissions** — Granular stream/dashboard access control (RBAC)
 ✅ **Multi-Version Support** — Tested against Graylog 5.x, 6.x, and 7.x
 ✅ **State Migration** — Upgrade Graylog versions (5→6→7) without recreating resources
@@ -105,14 +108,52 @@ resource "graylog_stream" "app_logs" {
 }
 
 # Grant read access to DevOps role
+resource "graylog_role" "devops" {
+  name        = "DevOps"
+  description = "Custom role created through the Graylog API"
+  permissions = ["messages:read", "searches:relative"]
+}
+
 resource "graylog_stream_permission" "devops_access" {
-  role_name = "DevOps"
+  role_name = graylog_role.devops.name
   stream_id = graylog_stream.app_logs.id
   actions   = ["read", "edit"]
+}
+
+# Modern Graylog also needs object sharing for a concrete recipient.
+resource "graylog_grant" "devops_user_access" {
+  entity_type  = "stream"
+  entity_id    = graylog_stream.app_logs.id
+  grantee_type = "user"
+  grantee_id   = var.devops_username
+  capability   = "manage"
 }
 ```
 
 ## Unique Features (Graylog OSS)
+
+### Custom role creation without a UI button
+
+Graylog OSS exposes custom-role CRUD through its REST API but does not expose a custom-role creation button in the free UI. The `graylog_role` resource turns that hidden API capability into normal Terraform infrastructure:
+
+```hcl
+resource "graylog_role" "operations" {
+  name        = "Operations"
+  description = "Search and operate production inputs"
+  permissions = [
+    "inputs:changestate",
+    "inputs:read",
+    "messages:read",
+    "searches:relative",
+  ]
+}
+
+data "graylog_permissions" "available" {}
+```
+
+The [role resource documentation](docs/resources/graylog_role.md) contains the live-tested Graylog 5/6/7 permission matrix and explains what every namespace controls. `graylog_permissions` reads the exact catalog from the connected instance, including plugin-provided permissions.
+
+Roles answer **what actions may this user perform?** Modern Sharing/Grants answer **which concrete objects may those actions reach?** Use [`graylog_grant`](docs/resources/graylog_grant.md) to share a stream, dashboard, saved search, event definition, notification, or output with a user, Enterprise team, or Everyone. User and Everyone grants were live-tested without a license on Graylog OSS 5.2.12, 6.3.15, and 7.2.2.
 
 ### 1. LDAP User Sync
 
@@ -214,7 +255,7 @@ Combine with LDAP sync for complete automated RBAC.
 
 ## Supported Resources & Data Sources
 
-### Resources (25)
+### Resources (26)
 **Core Infrastructure:**
 - `graylog_stream` — Streams with routing rules
 - `graylog_input` — Inputs (Kafka, Syslog, GELF, Beats, etc.) with extractors
@@ -229,7 +270,8 @@ Combine with LDAP sync for complete automated RBAC.
 
 **Security & Governance:**
 - `graylog_user` — User management
-- `graylog_role` — Role management
+- `graylog_role` — Custom role creation and management through the API, including Graylog OSS installations without the UI button ⭐
+- `graylog_grant` — Modern object sharing for users, Enterprise teams, and Everyone ⭐
 - `graylog_ldap_setting` — LDAP configuration (legacy pre-4.0 endpoint)
 - `graylog_auth_backend` — LDAP / Active Directory authentication backends ⭐
 - `graylog_auth_backend_activation` — Cluster-wide active backend selection ⭐
@@ -252,9 +294,10 @@ Combine with LDAP sync for complete automated RBAC.
 - `graylog_lookup_adapter` — Lookup data adapters ⭐
 - `graylog_lookup_table` — Lookup tables resolved by pipeline rules ⭐
 
-### Data Sources (16)
+### Data Sources (17)
 **Lookups:**
 - `graylog_stream`, `graylog_input`, `graylog_dashboard`, `graylog_user`, `graylog_index_set`, `graylog_event_notification`, `graylog_role` ⭐
+- `graylog_permissions` — Live permission namespaces/actions from the connected Graylog instance and installed plugins ⭐
 - `graylog_index_set_default` — The default (writable) index set
 
 **Lists (pagination support):**

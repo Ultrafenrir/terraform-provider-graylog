@@ -162,6 +162,7 @@ graylog-up: graylog-clean
 	  echo "Using $$COMPOSE_BIN $$COMPOSE_SUB for compose (up)"; \
 	  mkdir -p ./compose/os_snapshots; \
 	  chmod -R 0777 ./compose/os_snapshots || true; \
+	  OPENSEARCH_TAG="$$os" $$COMPOSE_BIN $$COMPOSE_SUB -f "$(COMPOSE_FILE)" build --build-arg OPENSEARCH_TAG="$$os" opensearch; \
 	  MONGO_TAG="$$mongo" OPENSEARCH_TAG="$$os" GRAYLOG_VERSION="$$ver" $$COMPOSE_BIN $$COMPOSE_SUB -f "$(COMPOSE_FILE)" up -d --remove-orphans; \
 	  $$COMPOSE_BIN $$COMPOSE_SUB -f "$(COMPOSE_FILE)" ps; \
 	  $$COMPOSE_BIN $$COMPOSE_SUB -f "$(COMPOSE_FILE)" config 1>/dev/null'
