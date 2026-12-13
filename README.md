@@ -12,12 +12,19 @@
 **Unique features for Graylog OSS** (not available in other providers):
 
 ✅ **LDAP User Sync** — Automate user provisioning from LDAP/AD groups
+
 ✅ **Stream Backups** — Configure OpenSearch snapshot repositories for data backup
+
 ✅ **Custom Roles in Graylog OSS** — Create API-backed roles even though the free UI has no creation button
+
 ✅ **Live Permission Discovery** — Inspect every permission exposed by the installed Graylog version and plugins
+
 ✅ **Modern Sharing/Grants** — Share individual streams, dashboards, searches, and event entities with users or Everyone
+
 ✅ **Role-Based Permissions** — Granular stream/dashboard access control (RBAC)
+
 ✅ **Multi-Version Support** — Tested against Graylog 5.x, 6.x, and 7.x
+
 ✅ **State Migration** — Upgrade Graylog versions (5→6→7) without recreating resources
 
 **Keywords:** graylog terraform, terraform graylog provider, graylog stream backups, graylog ldap integration, graylog ldap sync, graylog opensearch snapshots, graylog backups, sync ldap groups to graylog.
